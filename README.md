@@ -33,14 +33,13 @@ Version `0.1.0` includes:
 
 - **Current month estimates** for Copilot token usage, energy, CO2e, water, and tree equivalent.
 - **Projected end-of-month view** based on elapsed days in the current usage month.
-- **Today view** when enough local snapshot data exists to compute it from stored snapshots.
 - **Dashboard, activity bar sidebar, and status bar surfaces** for quick visibility inside VS Code.
-- **Provider-based usage pipeline** with manual and mock providers enabled for the MVP.
+- **Provider-based usage pipeline** with the internal Copilot endpoint preferred by default, plus official metrics and manual fallbacks.
 - **Local snapshot storage** using VS Code global state.
 - **Configurable assumptions** for energy profile, carbon intensity, water usage, and tree equivalent.
 - **Markdown export support** for sharing estimated current-month results.
 
-The GitHub-supported metrics provider and experimental internal provider are present as safe unavailable providers while the manual and mock experience is validated.
+The internal Copilot endpoint is the preferred default provider and uses the signed-in GitHub account in VS Code. The official metrics provider can still use GitHub-supported Copilot metrics report data when an organization or enterprise slug is configured and the signed-in GitHub account has permission to view Copilot metrics. Providers fail safely to the next source when unavailable.
 
 > [!NOTE]
 > The extension only reports the current Copilot usage month and no other time scopes.
@@ -61,12 +60,14 @@ flowchart LR
 
 Provider priority:
 
-1. Manual usage provider
-2. Mock usage provider
-3. Official Copilot metrics provider, unavailable in the initial MVP
-4. Experimental internal Copilot provider, disabled by default and unavailable in the initial MVP
+1. Experimental internal Copilot provider, enabled by default
+2. Official Copilot metrics provider, when configured and authenticated
+3. Manual usage provider
+Mock usage data remains available in code for tests and development demos, but it is not registered in the default extension activation path.
 
-The experimental internal provider is disabled by default, opt-in only, and must fail safely when unavailable.
+The experimental internal provider reuses the Copilot account endpoint used by Copilot Insights. It fails safely when unavailable, uses explicit token totals when present, and otherwise estimates token-equivalent usage from AI credits.
+
+When the internal endpoint returns AI-credit quota data but not token totals, Copilot Footprint converts used AI credits into an estimated token-equivalent value using `copilotFootprint.experimental.tokensPerAiCredit`.
 
 ### Estimation Model
 
@@ -139,7 +140,10 @@ Settings use the `copilotFootprint.` prefix:
 | `copilotFootprint.carbon.gCo2ePerKwh` | Configure the carbon intensity assumption. |
 | `copilotFootprint.water.litersPerThousandTokens` | Configure the water estimate per thousand tokens. |
 | `copilotFootprint.tree.annualAbsorptionKgCo2e` | Configure the tree equivalent assumption. |
-| `copilotFootprint.experimental.useInternalCopilotEndpoint` | Enable the disabled-by-default experimental internal endpoint provider. |
+| `copilotFootprint.officialMetrics.organization` | GitHub organization slug for the official Copilot metrics API. |
+| `copilotFootprint.officialMetrics.enterprise` | GitHub enterprise slug for the official Copilot metrics API, used when no organization slug is configured. |
+| `copilotFootprint.experimental.useInternalCopilotEndpoint` | Use the internal Copilot endpoint as the preferred provider. Enabled by default; disable to skip it. |
+| `copilotFootprint.experimental.tokensPerAiCredit` | Estimated token-equivalent usage per Copilot AI credit when the internal endpoint does not return token totals. |
 | `copilotFootprint.showStatusBar` | Show or hide the Copilot Footprint status bar item. |
 
 > [!WARNING]
@@ -203,17 +207,13 @@ Copilot Footprint should keep token usage estimates local to VS Code storage and
 
 ## Troubleshooting
 
-### The dashboard shows mock data
+### No current-month data is shown
 
-This is expected until manual usage is entered. Use `Copilot Footprint: Enter Manual Token Usage` to provide current-month input and output token totals.
-
-### Today's estimate is unavailable
-
-This is expected until the extension has enough local snapshot data to compute today's usage as the difference between the latest snapshot and a previous daily snapshot.
+This is expected when the internal endpoint, official metrics provider, and manual usage provider are unavailable. Confirm you are signed into GitHub in VS Code, configure `copilotFootprint.officialMetrics.organization` or `copilotFootprint.officialMetrics.enterprise`, or use `Copilot Footprint: Enter Manual Token Usage` to provide current-month input and output token totals.
 
 ### The official metrics provider is unavailable
 
-Use the manual usage provider or mock provider while developing. Providers should fail safely and never fabricate daily usage from monthly data.
+Confirm that an organization or enterprise slug is configured, the GitHub account is signed in, and the account has permission to view Copilot metrics. Providers fail safely and fall back to manual usage when official metrics are unavailable.
 
 ## Resources
 

@@ -22,8 +22,7 @@ body { color: var(--vscode-foreground); background: var(--vscode-editor-backgrou
 - Responsive card grid: 2–3 columns on desktop, 1 column when narrow.
 - Section order: Header → Summary cards → Estimated CO₂e → Estimated Water → Estimated Energy →
   Tree Equivalent → Token breakdown → Assumptions → Methodology → Export actions.
-- Every impact card shows **Current Month To Date** and **Projected End Of Month**. Show **Today** only when a
-  snapshot delta exists; otherwise render `Today: Not enough data yet`.
+- Every impact card shows **Current Month To Date** and **Projected End Of Month**.
 - Always include the disclaimer ("Estimated impact based on configurable assumptions.") and the methodology text.
 
 ## Real-world equivalents (emoji + label — illustrative, not proof)
@@ -35,10 +34,10 @@ Tree:  🌳 × a tree's full annual CO₂ absorption · 🌲 plant N trees to fu
 
 ## Status bar (`src/statusbar`)
 - Default: `$(leaf) Copilot CO₂e: 51.72kg this month`.
-- When a daily snapshot delta exists: `$(leaf) Copilot CO₂e: 134.6g today`.
 - Click runs `copilotFootprint.openDashboard`; tooltip shows current-month + projected end-of-month CO₂e.
 - Respect the `copilotFootprint.showStatusBar` setting.
 
 ## Sidebar TreeView (`src/views/SidebarTreeProvider`)
-- Items: Current Month (CO₂e / Water / Energy) and Projected End Of Month (CO₂e / Water / Energy),
-  plus actions: Open Dashboard, Refresh, Export.
+- Render the same formatted information as the dashboard from `src/views/impactSummaryViewModel.ts`: summary rows,
+  provider warning, impact sections with current-month/projected values and equivalents, token breakdown,
+  assumptions, methodology, disclaimer, plus actions: Open Dashboard, Refresh, Export.

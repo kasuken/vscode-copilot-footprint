@@ -26,37 +26,3 @@ export function createProjectedEndOfMonthUsage(
 		totalTokens: Math.round(snapshot.totalTokens * projectionFactor),
 	};
 }
-
-export function createTodayUsage(
-	latestSnapshot: CurrentMonthUsageSnapshot,
-	previousDailySnapshot: CurrentMonthUsageSnapshot | undefined
-): TokenUsage | undefined {
-	if (!previousDailySnapshot) {
-		return undefined;
-	}
-
-	if (latestSnapshot.month !== previousDailySnapshot.month) {
-		return undefined;
-	}
-
-	const latestDay = latestSnapshot.capturedAt.slice(0, 10);
-	const previousDay = previousDailySnapshot.capturedAt.slice(0, 10);
-	if (previousDay >= latestDay) {
-		return undefined;
-	}
-
-	const inputTokens = latestSnapshot.inputTokens - previousDailySnapshot.inputTokens;
-	const outputTokens = latestSnapshot.outputTokens - previousDailySnapshot.outputTokens;
-	const totalTokens = latestSnapshot.totalTokens - previousDailySnapshot.totalTokens;
-
-	if (inputTokens < 0 || outputTokens < 0 || totalTokens < 0) {
-		return undefined;
-	}
-
-	return {
-		period: 'today',
-		inputTokens,
-		outputTokens,
-		totalTokens,
-	};
-}

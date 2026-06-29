@@ -120,8 +120,23 @@
         },
         "copilotFootprint.experimental.useInternalCopilotEndpoint": {
           "type": "boolean",
-          "default": false,
-          "description": "Enable experimental usage of undocumented GitHub Copilot internal endpoint."
+          "default": true,
+          "description": "Use the GitHub Copilot internal endpoint as the preferred usage provider. Disable to skip this provider."
+        },
+        "copilotFootprint.experimental.tokensPerAiCredit": {
+          "type": "number",
+          "default": 50000,
+          "description": "Estimated token-equivalent usage per Copilot AI credit when the internal endpoint exposes AI credits but not token totals."
+        },
+        "copilotFootprint.officialMetrics.organization": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub organization slug for the official Copilot metrics API. Requires access to organization Copilot metrics."
+        },
+        "copilotFootprint.officialMetrics.enterprise": {
+          "type": "string",
+          "default": "",
+          "description": "GitHub enterprise slug for the official Copilot metrics API. Used only when no organization slug is configured."
         },
         "copilotFootprint.showStatusBar": {
           "type": "boolean",

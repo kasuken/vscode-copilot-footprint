@@ -1,17 +1,10 @@
-import {
-	formatGrams,
-	formatKwh,
-	formatLiters,
-	formatNumber,
-	formatTokens,
-	formatTrees,
-} from '../impact/formatters';
-import type { ImpactEstimate } from '../impact/types';
 import type { ImpactSummary } from '../services/ImpactService';
-
-const disclaimer = 'Estimated impact based on configurable assumptions.';
+import type { DisplayRow, ImpactDisplaySection } from '../views/impactSummaryViewModel';
+import { createImpactSummaryViewModel } from '../views/impactSummaryViewModel';
 
 export function getDashboardHtml(summary: ImpactSummary, nonce: string): string {
+	const viewModel = createImpactSummaryViewModel(summary);
+
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,58 +17,49 @@ export function getDashboardHtml(summary: ImpactSummary, nonce: string): string 
 <body>
 <main class="shell">
 <header class="hero">
-<div>
-<p class="eyebrow">Current month usage</p>
+<div class="hero-text">
+<p class="eyebrow">Environmental Report // Current Month</p>
 <h1>Copilot Footprint</h1>
-<p class="muted">${disclaimer}</p>
+<p class="muted">${escapeHtml(viewModel.disclaimer)}</p>
 </div>
 <div class="actions">
 <button data-command="refresh">Refresh</button>
 <button data-command="manual">Enter usage</button>
 <button data-command="export">Export</button>
-<button data-command="configure">Configure</button>
+<button data-command="configure">Settings</button>
 </div>
 </header>
-${summary.usage.isExperimental ? '<section class="warning">Experimental usage provider enabled. Results may be incomplete and the provider can fail safely.</section>' : ''}
-<section class="summary-grid">
-${summaryCard('Tokens analysed', formatTokens(summary.usage.snapshot.totalTokens))}
-${summaryCard('Month', summary.usage.snapshot.month)}
-${summaryCard('Data source', summary.usage.providerName)}
-${summaryCard('Impact profile', capitalize(summary.assumptions.energy.profile))}
-${summaryCard('Carbon intensity', `${formatNumber(summary.assumptions.carbon.gCo2ePerKwh)} gCO2e/kWh`)}
-${summaryCard('Last refresh', new Date(summary.usage.snapshot.capturedAt).toLocaleTimeString())}
-</section>
-<section class="impact-grid">
-${impactCard('Estimated CO2e', summary.currentMonthToDate, summary.projectedEndOfMonth, summary.today, estimate => `${formatGrams(estimate.carbon.co2eGrams)} CO2e`, co2eEquivalents)}
-${impactCard('Estimated Water', summary.currentMonthToDate, summary.projectedEndOfMonth, summary.today, estimate => formatLiters(estimate.water.liters), waterEquivalents)}
-${impactCard('Estimated Energy', summary.currentMonthToDate, summary.projectedEndOfMonth, summary.today, estimate => formatKwh(estimate.energy.kwh), energyEquivalents)}
-${impactCard('Tree Equivalent', summary.currentMonthToDate, summary.projectedEndOfMonth, summary.today, estimate => formatTrees(estimate.tree.equivalentTrees), treeEquivalents)}
-</section>
-<section class="panel two-column">
-<div>
-<h2>Token Breakdown</h2>
-<dl class="facts">
-<div><dt>Input tokens</dt><dd>${formatTokens(summary.usage.snapshot.inputTokens)}</dd></div>
-<div><dt>Output tokens</dt><dd>${formatTokens(summary.usage.snapshot.outputTokens)}</dd></div>
-<div><dt>Total tokens</dt><dd>${formatTokens(summary.usage.snapshot.totalTokens)}</dd></div>
-</dl>
+${viewModel.experimentalWarning ? `<section class="warning">⚠ ${escapeHtml(viewModel.experimentalWarning)}</section>` : ''}
+
+<div class="content-grid">
+  <aside class="summary-column">
+  ${viewModel.summaryRows.map(summaryCard).join('')}
+  </aside>
+
+  <div class="main-column">
+    <section class="impact-grid">
+    ${viewModel.impactSections.map(impactCard).join('')}
+    </section>
+  </div>
 </div>
-<div>
-<h2>Assumptions</h2>
-<dl class="facts">
-<div><dt>Energy</dt><dd>${formatNumber(summary.assumptions.energy.kwhPerMillionTokens)} kWh / 1M tokens</dd></div>
-<div><dt>Carbon</dt><dd>${formatNumber(summary.assumptions.carbon.gCo2ePerKwh)} gCO2e / kWh</dd></div>
-<div><dt>Water</dt><dd>${formatNumber(summary.assumptions.water.litersPerThousandTokens)} L / 1,000 tokens</dd></div>
-<div><dt>Tree</dt><dd>${formatNumber(summary.assumptions.tree.annualAbsorptionKgCo2e)} kg CO2e / year</dd></div>
-</dl>
-</div>
-</section>
-<section class="panel methodology">
-<h2>How this is calculated</h2>
-<p>Copilot Footprint estimates impact from current-month token usage.</p>
-<p>Energy is calculated by multiplying total tokens by a configurable kWh-per-million-tokens factor. CO2e is calculated by multiplying estimated energy by configurable electricity carbon intensity. Water is estimated using a configurable liters-per-thousand-tokens factor.</p>
-<p>Tree equivalent is calculated by comparing estimated CO2e with the configurable annual CO2 absorption of one tree. Projected end-of-month values are calculated from current month-to-date usage and elapsed days in the month.</p>
-<p>These values are estimates. The extension does not know GitHub's data center, model runtime, hardware, batching strategy, power usage effectiveness, water usage or grid mix.</p>
+
+<section class="meta-panels">
+  <div class="panel">
+  <h2>Token Breakdown</h2>
+  <dl class="facts">
+  ${viewModel.tokenRows.map(factRow).join('')}
+  </dl>
+  </div>
+  <div class="panel">
+  <h2>Assumptions</h2>
+  <dl class="facts">
+  ${viewModel.assumptionRows.map(factRow).join('')}
+  </dl>
+  </div>
+  <div class="panel methodology">
+  <h2>Methodology</h2>
+  ${viewModel.methodology.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
+  </div>
 </section>
 </main>
 <script nonce="${nonce}">
@@ -88,60 +72,27 @@ document.querySelectorAll('button[data-command]').forEach(button => {
 </html>`;
 }
 
-function summaryCard(label: string, value: string): string {
-	return `<article class="summary-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`;
+function summaryCard(row: DisplayRow): string {
+	return `<article class="summary-card"><span>${escapeHtml(row.label)}</span><strong>${escapeHtml(row.value)}</strong></article>`;
 }
 
-function impactCard(
-	title: string,
-	current: ImpactEstimate,
-	projected: ImpactEstimate,
-	today: ImpactEstimate | undefined,
-	formatValue: (estimate: ImpactEstimate) => string,
-	equivalents: (estimate: ImpactEstimate) => string
-): string {
+function impactCard(section: ImpactDisplaySection): string {
 	return `<article class="impact-card">
-<h2>${escapeHtml(title)}</h2>
-<div class="period"><span>Current Month To Date</span><strong>${escapeHtml(formatValue(current))}</strong></div>
-<div class="period"><span>Projected End Of Month</span><strong>${escapeHtml(formatValue(projected))}</strong></div>
-<div class="period muted-period"><span>Today</span><strong>${today ? escapeHtml(formatValue(today)) : 'Not enough data yet'}</strong></div>
-${equivalents(current)}
+<h2>${escapeHtml(section.title)}</h2>
+<div class="period-group">
+<div class="period"><span>Current Month To Date</span><strong>${escapeHtml(section.currentMonthToDate)}</strong></div>
+<div class="period"><span>Projected End Of Month</span><strong>${escapeHtml(section.projectedEndOfMonth)}</strong></div>
+</div>
+${equivalents(section.equivalents)}
 </article>`;
 }
 
-function co2eEquivalents(estimate: ImpactEstimate): string {
-	return `<ul class="equivalents">
-<li>${escapeHtml(formatNumber(estimate.equivalents.carKm))} km driving</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.trainKm))} km by train</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.flightKm))} km flying</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.kettleBoils))} kettle boils</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.smartphoneCharges))} smartphone charges</li>
-</ul>`;
+function factRow(row: DisplayRow): string {
+	return `<div><dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd></div>`;
 }
 
-function waterEquivalents(estimate: ImpactEstimate): string {
-	return `<ul class="equivalents">
-<li>${escapeHtml(formatNumber(estimate.equivalents.mugs))} mugs of tea or coffee</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.showerMinutes))} shower minutes</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.washingMachineLoads))} washing machine loads</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.bathtubs))} standard bathtubs</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.dishwasherCycles))} dishwasher cycles</li>
-</ul>`;
-}
-
-function energyEquivalents(estimate: ImpactEstimate): string {
-	return `<ul class="equivalents">
-<li>${escapeHtml(formatNumber(estimate.equivalents.ledLightHours))} LED lighting hours</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.laptopHours))} laptop hours</li>
-<li>${escapeHtml(formatNumber(estimate.equivalents.smartphoneCharges))} smartphone charges</li>
-</ul>`;
-}
-
-function treeEquivalents(estimate: ImpactEstimate): string {
-	return `<ul class="equivalents">
-<li>${escapeHtml(formatNumber(estimate.tree.percentOfAnnualTree))}% of one tree's annual absorption</li>
-<li>Plant ${escapeHtml(formatNumber(estimate.tree.treesToOffsetPerYear))} trees to fully offset this per year</li>
-</ul>`;
+function equivalents(values: string[]): string {
+	return `<ul class="equivalents">${values.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>`;
 }
 
 function escapeHtml(value: string): string {
@@ -153,40 +104,333 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, '&#039;');
 }
 
-function capitalize(value: string): string {
-	return `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
+const css = `
+:root {
+  --primary-font: var(--vscode-font-family), 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --data-font: 'Consolas', 'Courier New', monospace;
+  --editorial-font: 'Georgia', 'Times New Roman', serif;
+  --bg: var(--vscode-editor-background);
+  --fg: var(--vscode-foreground);
+  --border: var(--vscode-widget-border, var(--vscode-focusBorder, var(--vscode-foreground)));
 }
 
-const css = `
-:root { color: var(--vscode-foreground); background: var(--vscode-editor-background); }
-body { margin: 0; font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); }
-button { color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 0; border-radius: 4px; padding: 7px 10px; cursor: pointer; }
-button:hover { background: var(--vscode-button-hoverBackground); }
-.shell { max-width: 1180px; margin: 0 auto; padding: 28px; }
-.hero { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 20px; }
-.hero h1 { margin: 0; font-size: 32px; line-height: 1.1; }
-.eyebrow { margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0; color: var(--vscode-descriptionForeground); font-size: 11px; }
-.muted { color: var(--vscode-descriptionForeground); }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.warning { border: 1px solid var(--vscode-inputValidation-warningBorder); background: var(--vscode-inputValidation-warningBackground); padding: 10px 12px; margin-bottom: 16px; }
-.summary-grid, .impact-grid { display: grid; gap: 12px; }
-.summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 18px; }
-.impact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.summary-card, .impact-card, .panel { background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-panel-border); border-radius: 6px; }
-.summary-card { padding: 12px; display: grid; gap: 4px; }
-.summary-card span, .period span, dt { color: var(--vscode-descriptionForeground); font-size: 12px; }
-.summary-card strong { font-size: 16px; }
-.impact-card { padding: 16px; }
-.impact-card h2, .panel h2 { margin: 0 0 14px; font-size: 18px; }
-.period { display: grid; gap: 4px; margin-bottom: 12px; }
-.period strong { font-size: 24px; line-height: 1.15; }
-.muted-period strong { color: var(--vscode-descriptionForeground); font-size: 15px; }
-.equivalents { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; color: var(--vscode-descriptionForeground); }
-.panel { margin-top: 14px; padding: 16px; }
-.two-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.facts { display: grid; gap: 9px; margin: 0; }
-.facts div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--vscode-panel-border); padding-bottom: 7px; }
-.facts dd { margin: 0; text-align: right; }
-.methodology p { max-width: 900px; color: var(--vscode-descriptionForeground); }
-@media (max-width: 780px) { .shell { padding: 18px; } .hero, .two-column { display: block; } .actions { justify-content: flex-start; margin-top: 14px; } .summary-grid, .impact-grid { grid-template-columns: 1fr; } }
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--primary-font);
+  line-height: 1.5;
+  background-image: 
+    linear-gradient(rgba(128, 128, 128, 0.1) 1px, transparent 1px), 
+    linear-gradient(90deg, rgba(128, 128, 128, 0.1) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center top;
+}
+
+.shell {
+  max-width: 1200px;
+  margin: 40px auto;
+  background: var(--bg);
+  border: 4px solid var(--fg);
+  box-shadow: 12px 12px 0 var(--fg);
+  position: relative;
+  overflow: hidden;
+}
+
+.shell::before {
+  content: "FOOTPRINT";
+  position: absolute;
+  top: -15px;
+  right: -20px;
+  font-family: var(--data-font);
+  font-size: 140px;
+  font-weight: 900;
+  color: var(--fg);
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero {
+  border-bottom: 4px solid var(--fg);
+  padding: 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  background: linear-gradient(135deg, var(--bg) 0%, transparent 100%);
+  position: relative;
+  z-index: 1;
+}
+
+.hero-text .eyebrow {
+  font-family: var(--data-font);
+  text-transform: uppercase;
+  font-size: 14px;
+  letter-spacing: 2px;
+  margin: 0 0 10px;
+}
+
+.hero-text h1 {
+  font-family: var(--editorial-font);
+  font-size: 64px;
+  font-weight: normal;
+  font-style: italic;
+  margin: 0 0 10px;
+  line-height: 1;
+}
+
+.hero-text .muted {
+  font-family: var(--data-font);
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+button {
+  font-family: var(--data-font);
+  font-size: 14px;
+  text-transform: uppercase;
+  background: var(--fg);
+  color: var(--bg);
+  border: 2px solid var(--fg);
+  padding: 12px 24px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s ease;
+}
+
+button:hover {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 4px 4px 0 var(--fg);
+  transform: translate(-4px, -4px);
+}
+
+.warning {
+  background: var(--fg);
+  color: var(--bg);
+  padding: 12px 40px;
+  font-family: var(--data-font);
+  font-weight: bold;
+  text-transform: uppercase;
+  border-bottom: 4px solid var(--fg);
+}
+
+.content-grid {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+}
+
+.summary-column {
+  border-right: 4px solid var(--fg);
+  display: grid;
+  grid-auto-rows: min-content;
+  background: var(--vscode-editorWidget-background);
+}
+
+.summary-card {
+  padding: 30px;
+  border-bottom: 2px solid var(--fg);
+}
+
+.summary-card:last-child {
+  border-bottom: none;
+}
+
+.summary-card span {
+  display: block;
+  font-family: var(--data-font);
+  font-size: 12px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: 0.8;
+}
+
+.summary-card strong {
+  display: block;
+  font-family: var(--primary-font);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.impact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.impact-card {
+  border-bottom: 4px solid var(--fg);
+  border-right: 4px solid var(--fg);
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  transition: background 0.3s ease;
+  background: var(--vscode-editorWidget-background);
+}
+
+.impact-card:nth-child(2n) {
+  border-right: none;
+}
+
+.impact-card:hover {
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.05));
+}
+
+.impact-card h2 {
+  font-family: var(--editorial-font);
+  font-size: 32px;
+  font-weight: normal;
+  font-style: italic;
+  margin: 0 0 30px;
+}
+
+.period-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.period {
+  display: flex;
+  flex-direction: column;
+}
+
+.period span {
+  font-family: var(--data-font);
+  font-size: 11px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  opacity: 0.7;
+}
+
+.period strong {
+  font-family: var(--primary-font);
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -1px;
+}
+
+.equivalents {
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--data-font);
+  font-size: 13px;
+  opacity: 0.8;
+  line-height: 1.8;
+}
+
+.equivalents li::before {
+  content: '→';
+  margin-right: 8px;
+}
+
+.meta-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  border-top: 4px solid var(--fg);
+  background: var(--vscode-editorWidget-background);
+}
+
+.panel {
+  padding: 40px;
+  border-right: 4px solid var(--fg);
+}
+
+.panel:last-child {
+  border-right: none;
+}
+
+.panel h2 {
+  font-family: var(--data-font);
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 0 0 20px;
+}
+
+.facts {
+  margin: 0;
+  padding: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dashed var(--fg);
+  padding: 12px 0;
+  font-family: var(--data-font);
+  font-size: 13px;
+}
+
+.facts div:last-child {
+  border-bottom: none;
+}
+
+.facts dt {
+  opacity: 0.7;
+}
+
+.facts dd {
+  font-weight: bold;
+  margin: 0;
+}
+
+.methodology p {
+  font-family: var(--editorial-font);
+  font-size: 16px;
+  line-height: 1.6;
+  opacity: 0.9;
+  margin: 0 0 16px;
+}
+
+@media (max-width: 1000px) {
+  .content-grid { grid-template-columns: 1fr; }
+  .summary-column { border-right: none; border-bottom: 4px solid var(--fg); display: grid; grid-template-columns: 1fr 1fr; }
+  .summary-card { border-right: 2px solid var(--fg); }
+  .summary-card:nth-child(2n) { border-right: none; }
+  .meta-panels { grid-template-columns: 1fr; }
+  .panel { border-right: none; border-bottom: 4px solid var(--fg); }
+}
+
+@media (max-width: 768px) {
+  .hero { flex-direction: column; align-items: flex-start; gap: 20px; }
+  .hero-text h1 { font-size: 48px; }
+  .impact-grid { grid-template-columns: 1fr; }
+  .impact-card { border-right: none; }
+  .summary-column { grid-template-columns: 1fr; }
+  .summary-card { border-right: none; }
+}
+
+@keyframes reveal {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.hero { animation: reveal 0.6s ease forwards; }
+.summary-card { animation: reveal 0.6s ease forwards; opacity: 0; }
+.summary-card:nth-child(1) { animation-delay: 0.1s; }
+.summary-card:nth-child(2) { animation-delay: 0.2s; }
+.summary-card:nth-child(3) { animation-delay: 0.3s; }
+.summary-card:nth-child(4) { animation-delay: 0.4s; }
+.summary-card:nth-child(5) { animation-delay: 0.5s; }
+.summary-card:nth-child(6) { animation-delay: 0.6s; }
+.impact-card { animation: reveal 0.6s ease forwards; opacity: 0; }
+.impact-card:nth-child(1) { animation-delay: 0.3s; }
+.impact-card:nth-child(2) { animation-delay: 0.4s; }
+.impact-card:nth-child(3) { animation-delay: 0.5s; }
+.impact-card:nth-child(4) { animation-delay: 0.6s; }
+.panel { animation: reveal 0.6s ease forwards; opacity: 0; }
+.panel:nth-child(1) { animation-delay: 0.5s; }
+.panel:nth-child(2) { animation-delay: 0.6s; }
+.panel:nth-child(3) { animation-delay: 0.7s; }
 `;

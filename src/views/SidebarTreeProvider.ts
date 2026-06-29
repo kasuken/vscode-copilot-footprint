@@ -1,8 +1,8 @@
 import * as vscode from 'vscode';
 
-import { formatGrams, formatKwh, formatLiters } from '../impact/formatters';
-import type { ImpactEstimate } from '../impact/types';
 import type { ImpactSummary } from '../services/ImpactService';
+import type { DisplayRow, ImpactDisplaySection } from './impactSummaryViewModel';
+import { createImpactSummaryViewModel } from './impactSummaryViewModel';
 
 interface SidebarItem {
 	label: string;
@@ -43,23 +43,27 @@ export class SidebarTreeProvider implements vscode.TreeDataProvider<SidebarItem>
 			];
 		}
 
+		const viewModel = createImpactSummaryViewModel(this.summary);
+
 		return [
-			this.createImpactGroup('Current Month', this.summary.currentMonthToDate),
-			this.createImpactGroup('Projected End Of Month', this.summary.projectedEndOfMonth),
-			this.summary.today
-				? this.createImpactGroup('Today', this.summary.today)
-				: { label: 'Today', children: [{ label: 'Not enough data yet' }] },
+			{ label: 'Summary', children: viewModel.summaryRows.map(createRowItem) },
+			...(viewModel.experimentalWarning ? [{ label: 'Provider Warning', children: [{ label: viewModel.experimentalWarning }] }] : []),
+			...viewModel.impactSections.map(section => this.createImpactGroup(section)),
+			{ label: 'Token Breakdown', children: viewModel.tokenRows.map(createRowItem) },
+			{ label: 'Assumptions', children: viewModel.assumptionRows.map(createRowItem) },
+			{ label: 'Methodology', children: viewModel.methodology.map(label => ({ label })) },
+			{ label: 'Disclaimer', children: [{ label: viewModel.disclaimer }] },
 			...this.createActions(),
 		];
 	}
 
-	private createImpactGroup(label: string, estimate: ImpactEstimate): SidebarItem {
+	private createImpactGroup(section: ImpactDisplaySection): SidebarItem {
 		return {
-			label,
+			label: section.title,
 			children: [
-				{ label: 'Estimated CO2e', description: `${formatGrams(estimate.carbon.co2eGrams)} CO2e` },
-				{ label: 'Estimated Water', description: formatLiters(estimate.water.liters) },
-				{ label: 'Estimated Energy', description: formatKwh(estimate.energy.kwh) },
+				{ label: 'Current Month To Date', description: section.currentMonthToDate },
+				{ label: 'Projected End Of Month', description: section.projectedEndOfMonth },
+				{ label: 'Equivalents', children: section.equivalents.map(label => ({ label })) },
 			],
 		};
 	}
@@ -71,6 +75,13 @@ export class SidebarTreeProvider implements vscode.TreeDataProvider<SidebarItem>
 			createAction('Export', 'copilotFootprint.exportMarkdown'),
 		];
 	}
+}
+
+function createRowItem(row: DisplayRow): SidebarItem {
+	return {
+		label: row.label,
+		description: row.value,
+	};
 }
 
 function createAction(label: string, command: string): SidebarItem {

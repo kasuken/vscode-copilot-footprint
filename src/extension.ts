@@ -7,7 +7,6 @@ import { registerOpenDashboardCommand } from './commands/openDashboardCommand';
 import { registerRefreshCommand } from './commands/refreshCommand';
 import { ExperimentalInternalCopilotProvider } from './providers/ExperimentalInternalCopilotProvider';
 import { ManualUsageProvider } from './providers/ManualUsageProvider';
-import { MockUsageProvider } from './providers/MockUsageProvider';
 import { OfficialCopilotMetricsProvider } from './providers/OfficialCopilotMetricsProvider';
 import { ConfigurationService } from './services/ConfigurationService';
 import { ExportService } from './services/ExportService';
@@ -22,13 +21,12 @@ export function activate(context: vscode.ExtensionContext) {
 	const configurationService = new ConfigurationService();
 	const usageStore = new UsageStore(context.globalState);
 	const providers = [
-		new ManualUsageProvider(() => usageStore.getManualUsage()),
-		new MockUsageProvider(),
-		new OfficialCopilotMetricsProvider(),
 		new ExperimentalInternalCopilotProvider(configurationService),
+		new OfficialCopilotMetricsProvider(configurationService),
+		new ManualUsageProvider(() => usageStore.getManualUsage()),
 	];
 	const usageService = new UsageService(providers, usageStore);
-	const impactService = new ImpactService(usageStore);
+	const impactService = new ImpactService();
 	const exportService = new ExportService();
 	const dashboardPanel = new DashboardPanel();
 	const sidebarTreeProvider = new SidebarTreeProvider();

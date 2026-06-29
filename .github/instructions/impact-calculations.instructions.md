@@ -12,7 +12,7 @@ applyTo: ["src/impact/**", "test/impact/**"]
 
 ## Types (`src/impact/types.ts`)
 ```ts
-export type UsagePeriod = 'today' | 'currentMonthToDate' | 'projectedEndOfMonth';
+export type UsagePeriod = 'currentMonthToDate' | 'projectedEndOfMonth';
 
 export interface TokenUsage {
   period: UsagePeriod;

@@ -3,7 +3,6 @@ import * as assert from 'assert';
 import {
 	createCurrentMonthToDateUsage,
 	createProjectedEndOfMonthUsage,
-	createTodayUsage,
 } from '../../impact/projection';
 import type { CurrentMonthUsageSnapshot } from '../../impact/types';
 
@@ -69,54 +68,4 @@ suite('Impact projection', () => {
 		});
 	});
 
-	test('returns today usage from a previous daily snapshot', () => {
-		const latestSnapshot: CurrentMonthUsageSnapshot = {
-			capturedAt: '2026-06-29T10:42:00.000Z',
-			month: '2026-06',
-			inputTokens: 1_200,
-			outputTokens: 800,
-			totalTokens: 2_000,
-		};
-		const previousSnapshot: CurrentMonthUsageSnapshot = {
-			capturedAt: '2026-06-28T10:42:00.000Z',
-			month: '2026-06',
-			inputTokens: 1_000,
-			outputTokens: 700,
-			totalTokens: 1_700,
-		};
-
-		assert.deepStrictEqual(createTodayUsage(latestSnapshot, previousSnapshot), {
-			period: 'today',
-			inputTokens: 200,
-			outputTokens: 100,
-			totalTokens: 300,
-		});
-	});
-
-	test('does not create today usage without a previous daily snapshot', () => {
-		assert.strictEqual(createTodayUsage(snapshot, undefined), undefined);
-	});
-
-	test('does not create today usage from a same-day or different-month snapshot', () => {
-		assert.strictEqual(createTodayUsage(snapshot, {
-			...snapshot,
-			capturedAt: '2026-06-12T08:00:00.000Z',
-		}), undefined);
-
-		assert.strictEqual(createTodayUsage(snapshot, {
-			...snapshot,
-			capturedAt: '2026-05-31T08:00:00.000Z',
-			month: '2026-05',
-		}), undefined);
-	});
-
-	test('does not create today usage when snapshot totals decrease', () => {
-		assert.strictEqual(createTodayUsage(snapshot, {
-			capturedAt: '2026-06-11T08:00:00.000Z',
-			month: '2026-06',
-			inputTokens: 700,
-			outputTokens: 300,
-			totalTokens: 1_000,
-		}), undefined);
-	});
 });

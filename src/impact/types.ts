@@ -1,4 +1,4 @@
-export type UsagePeriod = 'today' | 'currentMonthToDate' | 'projectedEndOfMonth';
+export type UsagePeriod = 'currentMonthToDate' | 'projectedEndOfMonth';
 
 export type ImpactProfile = 'low' | 'balanced' | 'high' | 'custom';
 

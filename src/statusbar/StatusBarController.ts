@@ -37,9 +37,7 @@ export class StatusBarController implements vscode.Disposable {
 			return;
 		}
 
-		const displayedEstimate = this.summary.today ?? this.summary.currentMonthToDate;
-		const suffix = this.summary.today ? 'today' : 'this month';
-		this.item.text = `$(leaf) Estimated Copilot CO2e: ${formatGrams(displayedEstimate.carbon.co2eGrams)} ${suffix}`;
+		this.item.text = `$(leaf) Estimated Copilot CO2e: ${formatGrams(this.summary.currentMonthToDate.carbon.co2eGrams)} this month`;
 		this.item.tooltip = [
 			'Copilot Footprint',
 			`Estimated current month: ${formatGrams(this.summary.currentMonthToDate.carbon.co2eGrams)} CO2e`,

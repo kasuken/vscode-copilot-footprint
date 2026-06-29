@@ -13,9 +13,8 @@ These apply to all UI text, webview content, status bar, exports, README, commen
 
 ### Time scope — current month only
 - Only report the current Copilot usage month.
-- Allowed periods: `currentMonthToDate`, `projectedEndOfMonth`, and `today` **only** when it can be
-  computed from local snapshots (latest snapshot − previous daily snapshot). Otherwise show
-  "Today: Not enough data yet" — never fabricate daily usage from monthly data.
+- Allowed periods: `currentMonthToDate` and `projectedEndOfMonth` only. Do not add a daily estimate
+  derived from monthly snapshots.
 - **Never** add "Last 30 Days", "Previous Month", "Projected Year", or any historical/yearly trend.
   These imply data continuity the source cannot reliably provide.
 
@@ -31,21 +30,20 @@ These apply to all UI text, webview content, status bar, exports, README, commen
 - Never send usage data to any third-party service.
 - Do not track user behavior beyond token-usage estimates.
 - Do not require GitHub Enterprise or organization-admin permissions.
-- The undocumented endpoint `https://api.github.com/copilot_internal/user` must **never** be a required
-  dependency. Support it only behind the disabled-by-default setting
-  `copilotFootprint.experimental.useInternalCopilotEndpoint`, show a UI warning when enabled, and fail safely.
+- The internal endpoint `https://api.github.com/copilot_internal/user` is the preferred default provider.
+  Keep it behind `copilotFootprint.experimental.useInternalCopilotEndpoint` so users can disable it, show a UI
+  warning when it is used, and fail safely to the next provider.
 
 ## Architecture
 
 - All usage data flows through a **provider abstraction**. Providers return **only** a current-month
   snapshot; the extension derives every view. Contract (`UsageProvider`): `id`, `name`,
   `isExperimental`, `isAvailable()`, `getCurrentMonthUsage()`.
-- Provider priority: `ManualUsageProvider` → `MockUsageProvider` → `OfficialCopilotMetricsProvider` →
-  `ExperimentalInternalCopilotProvider` (experimental is last and opt-in only).
+- Provider priority: `ExperimentalInternalCopilotProvider` → `OfficialCopilotMetricsProvider` →
+  `ManualUsageProvider`. Do not register `MockUsageProvider` in the default extension activation path.
 - Derived views are computed in-extension, never by a provider:
   - `currentMonthToDate` = latest snapshot
   - `projectedEndOfMonth` = snapshot projected by elapsed/total days in the month
-  - `today` = latest snapshot − previous daily snapshot (only when available)
 - **Keep the impact math pure**: modules under `src/impact/**` must not import `vscode` and must have
   no side effects — pure functions of their inputs.
 - Snapshots are stored in `globalState` under the key `copilotFootprint.snapshots`. MVP keeps only

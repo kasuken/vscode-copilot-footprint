@@ -18,4 +18,13 @@ suite('Extension Test Suite', () => {
 			vscode.commands.executeCommand('copilotFootprint.refresh')
 		));
 	});
+
+	test('uses the internal Copilot endpoint by default', () => {
+		assert.strictEqual(
+			vscode.workspace
+				.getConfiguration('copilotFootprint')
+				.get<boolean>('experimental.useInternalCopilotEndpoint'),
+			true
+		);
+	});
 });

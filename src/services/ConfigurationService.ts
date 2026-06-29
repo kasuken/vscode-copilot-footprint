@@ -50,7 +50,27 @@ export class ConfigurationService {
 	isExperimentalInternalEndpointEnabled(): boolean {
 		return vscode.workspace
 			.getConfiguration(sectionName)
-			.get<boolean>('experimental.useInternalCopilotEndpoint', false);
+			.get<boolean>('experimental.useInternalCopilotEndpoint', true);
+	}
+
+	getInternalEndpointTokensPerAiCredit(): number {
+		const value = vscode.workspace
+			.getConfiguration(sectionName)
+			.get<number>('experimental.tokensPerAiCredit', 50_000);
+
+		return Number.isFinite(value) && value > 0 ? value : 50_000;
+	}
+
+	getOfficialMetricsOrganization(): string | undefined {
+		return normalizeOptionalString(vscode.workspace
+			.getConfiguration(sectionName)
+			.get<string>('officialMetrics.organization'));
+	}
+
+	getOfficialMetricsEnterprise(): string | undefined {
+		return normalizeOptionalString(vscode.workspace
+			.getConfiguration(sectionName)
+			.get<string>('officialMetrics.enterprise'));
 	}
 
 	onDidChangeConfiguration(listener: () => void): vscode.Disposable {
@@ -68,4 +88,9 @@ function getImpactProfile(value: string | undefined): ImpactProfile {
 	}
 
 	return 'balanced';
+}
+
+function normalizeOptionalString(value: string | undefined): string | undefined {
+	const normalized = value?.trim();
+	return normalized ? normalized : undefined;
 }

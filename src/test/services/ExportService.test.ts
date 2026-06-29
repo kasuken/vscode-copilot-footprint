@@ -36,7 +36,6 @@ suite('ExportService', () => {
 				createProjectedEndOfMonthUsage(snapshot, new Date(2026, 5, 29)),
 				defaultAssumptions
 			),
-			today: undefined,
 		};
 
 		const report = new ExportService().createMarkdownReport(summary);
