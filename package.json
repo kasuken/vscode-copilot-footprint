@@ -1,23 +1,135 @@
 {
   "name": "vscode-copilot-footprint",
   "displayName": "Copilot Footprint",
-  "description": " a Visual Studio Code extension that estimates the environmental impact of GitHub Copilot usage based on token consumption.",
-  "version": "0.0.1",
+  "description": "Estimate the environmental footprint of your GitHub Copilot usage for the current month.",
+  "version": "0.1.0",
   "engines": {
     "vscode": "^1.125.0"
   },
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:copilotFootprint.sidebar",
+    "onCommand:copilotFootprint.openDashboard",
+    "onCommand:copilotFootprint.refresh",
+    "onCommand:copilotFootprint.configureAssumptions",
+    "onCommand:copilotFootprint.exportMarkdown",
+    "onCommand:copilotFootprint.enterManualUsage"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "vscode-copilot-footprint.helloWorld",
-        "title": "Hello World"
+        "command": "copilotFootprint.openDashboard",
+        "title": "Copilot Footprint: Open Dashboard"
+      },
+      {
+        "command": "copilotFootprint.refresh",
+        "title": "Copilot Footprint: Refresh"
+      },
+      {
+        "command": "copilotFootprint.configureAssumptions",
+        "title": "Copilot Footprint: Configure Assumptions"
+      },
+      {
+        "command": "copilotFootprint.exportMarkdown",
+        "title": "Copilot Footprint: Export Markdown Report"
+      },
+      {
+        "command": "copilotFootprint.enterManualUsage",
+        "title": "Copilot Footprint: Enter Manual Token Usage"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "copilotFootprint",
+          "title": "Copilot Footprint",
+          "icon": "resources/leaf.svg"
+        }
+      ]
+    },
+    "views": {
+      "copilotFootprint": [
+        {
+          "id": "copilotFootprint.sidebar",
+          "name": "Current Month",
+          "type": "tree"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "copilotFootprint.openDashboard",
+          "when": "view == copilotFootprint.sidebar",
+          "group": "navigation"
+        },
+        {
+          "command": "copilotFootprint.refresh",
+          "when": "view == copilotFootprint.sidebar",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Copilot Footprint",
+      "properties": {
+        "copilotFootprint.impactProfile": {
+          "type": "string",
+          "default": "balanced",
+          "enum": ["low", "balanced", "high", "custom"],
+          "description": "Impact profile used for energy-per-token estimates."
+        },
+        "copilotFootprint.energy.kwhPerMillionTokens.low": {
+          "type": "number",
+          "default": 2.7,
+          "description": "Low estimate for kWh per one million tokens."
+        },
+        "copilotFootprint.energy.kwhPerMillionTokens.balanced": {
+          "type": "number",
+          "default": 8,
+          "description": "Balanced estimate for kWh per one million tokens."
+        },
+        "copilotFootprint.energy.kwhPerMillionTokens.high": {
+          "type": "number",
+          "default": 20,
+          "description": "High estimate for kWh per one million tokens."
+        },
+        "copilotFootprint.energy.kwhPerMillionTokens.custom": {
+          "type": "number",
+          "default": 8,
+          "description": "Custom estimate for kWh per one million tokens."
+        },
+        "copilotFootprint.carbon.gCo2ePerKwh": {
+          "type": "number",
+          "default": 475,
+          "description": "Carbon intensity in grams CO2e per kWh."
+        },
+        "copilotFootprint.water.litersPerThousandTokens": {
+          "type": "number",
+          "default": 1.5,
+          "description": "Estimated liters of water used per one thousand tokens."
+        },
+        "copilotFootprint.tree.annualAbsorptionKgCo2e": {
+          "type": "number",
+          "default": 21.77,
+          "description": "Estimated annual CO2e absorption of one tree in kilograms."
+        },
+        "copilotFootprint.experimental.useInternalCopilotEndpoint": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable experimental usage of undocumented GitHub Copilot internal endpoint."
+        },
+        "copilotFootprint.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Copilot Footprint summary in the VS Code status bar."
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

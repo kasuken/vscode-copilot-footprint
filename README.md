@@ -29,16 +29,18 @@ The extension is designed around three principles:
 
 ## MVP Scope
 
-The MVP is designed to include:
+Version `0.1.0` includes:
 
 - **Current month estimates** for Copilot token usage, energy, CO2e, water, and tree equivalent.
 - **Projected end-of-month view** based on elapsed days in the current usage month.
 - **Today view** when enough local snapshot data exists to compute it from stored snapshots.
-- **Dashboard and status bar surfaces** for quick visibility inside VS Code.
-- **Provider-based usage pipeline** with manual, mock, official metrics, and optional experimental sources.
+- **Dashboard, activity bar sidebar, and status bar surfaces** for quick visibility inside VS Code.
+- **Provider-based usage pipeline** with manual and mock providers enabled for the MVP.
 - **Local snapshot storage** using VS Code global state.
 - **Configurable assumptions** for energy profile, carbon intensity, water usage, and tree equivalent.
-- **Export support** for sharing estimated current-month results.
+- **Markdown export support** for sharing estimated current-month results.
+
+The GitHub-supported metrics provider and experimental internal provider are present as safe unavailable providers while the manual and mock experience is validated.
 
 > [!NOTE]
 > The extension only reports the current Copilot usage month and no other time scopes.
@@ -61,8 +63,8 @@ Provider priority:
 
 1. Manual usage provider
 2. Mock usage provider
-3. Official Copilot metrics provider
-4. Experimental internal Copilot provider
+3. Official Copilot metrics provider, unavailable in the initial MVP
+4. Experimental internal Copilot provider, disabled by default and unavailable in the initial MVP
 
 The experimental internal provider is disabled by default, opt-in only, and must fail safely when unavailable.
 
@@ -113,28 +115,32 @@ Open the project in VS Code and press `F5` to launch the extension development h
 
 ## Usage
 
-Once implemented and activated, Copilot Footprint is intended to expose commands under the `Copilot Footprint` command group:
+Copilot Footprint exposes commands under the `Copilot Footprint` command group:
 
-- Open the estimated impact dashboard.
-- Refresh the current-month usage snapshot.
-- Configure estimation assumptions.
-- Enter usage manually.
-- Export estimated current-month results.
+- `Copilot Footprint: Open Dashboard`
+- `Copilot Footprint: Refresh`
+- `Copilot Footprint: Configure Assumptions`
+- `Copilot Footprint: Enter Manual Token Usage`
+- `Copilot Footprint: Export Markdown Report`
 
 Every screen that shows numbers should also show the disclaimer: **Estimated impact based on configurable assumptions.**
 
 ## Configuration
 
-Settings are expected to use the `copilotFootprint.` prefix. Planned configuration includes:
+Settings use the `copilotFootprint.` prefix:
 
 | Setting | Purpose |
 | --- | --- |
-| `copilotFootprint.energyProfile` | Select the low, balanced, or high energy estimate profile. |
-| `copilotFootprint.kwhPerMillionTokens` | Override the energy estimate per million tokens. |
-| `copilotFootprint.gCo2ePerKwh` | Configure the carbon intensity assumption. |
-| `copilotFootprint.litersPerThousandTokens` | Configure the water estimate per thousand tokens. |
-| `copilotFootprint.annualTreeAbsorptionKgCo2e` | Configure the tree equivalent assumption. |
+| `copilotFootprint.impactProfile` | Select the low, balanced, high, or custom energy estimate profile. |
+| `copilotFootprint.energy.kwhPerMillionTokens.low` | Configure the low energy estimate per million tokens. |
+| `copilotFootprint.energy.kwhPerMillionTokens.balanced` | Configure the balanced energy estimate per million tokens. |
+| `copilotFootprint.energy.kwhPerMillionTokens.high` | Configure the high energy estimate per million tokens. |
+| `copilotFootprint.energy.kwhPerMillionTokens.custom` | Configure the custom energy estimate per million tokens. |
+| `copilotFootprint.carbon.gCo2ePerKwh` | Configure the carbon intensity assumption. |
+| `copilotFootprint.water.litersPerThousandTokens` | Configure the water estimate per thousand tokens. |
+| `copilotFootprint.tree.annualAbsorptionKgCo2e` | Configure the tree equivalent assumption. |
 | `copilotFootprint.experimental.useInternalCopilotEndpoint` | Enable the disabled-by-default experimental internal endpoint provider. |
+| `copilotFootprint.showStatusBar` | Show or hide the Copilot Footprint status bar item. |
 
 > [!WARNING]
 > The undocumented `https://api.github.com/copilot_internal/user` endpoint must never be required. It should only be used when the experimental setting is explicitly enabled, with clear UI warning text and safe fallback behavior.
@@ -154,7 +160,7 @@ src/
   statusbar/
   views/
   webview/
-test/impact/
+  test/impact/
 ```
 
 Impact modules should stay pure: no `vscode` imports, no side effects, and deterministic outputs from inputs.
@@ -197,9 +203,9 @@ Copilot Footprint should keep token usage estimates local to VS Code storage and
 
 ## Troubleshooting
 
-### I only see placeholder behavior
+### The dashboard shows mock data
 
-The repository may still be in early implementation. Compile the extension with `npm run compile`, launch the extension development host with `F5`, and confirm that the contributed commands in `package.json` match the implemented command registrations.
+This is expected until manual usage is entered. Use `Copilot Footprint: Enter Manual Token Usage` to provide current-month input and output token totals.
 
 ### Today's estimate is unavailable
 
