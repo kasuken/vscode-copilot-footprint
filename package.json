@@ -10,13 +10,7 @@
     "Other"
   ],
   "activationEvents": [
-    "onStartupFinished",
-    "onView:copilotFootprint.sidebar",
-    "onCommand:copilotFootprint.openDashboard",
-    "onCommand:copilotFootprint.refresh",
-    "onCommand:copilotFootprint.configureAssumptions",
-    "onCommand:copilotFootprint.exportMarkdown",
-    "onCommand:copilotFootprint.enterManualUsage"
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -56,7 +50,7 @@
         {
           "id": "copilotFootprint.sidebar",
           "name": "Current Month",
-          "type": "tree"
+          "type": "webview"
         }
       ]
     },
@@ -118,15 +112,10 @@
           "default": 21.77,
           "description": "Estimated annual CO2e absorption of one tree in kilograms."
         },
-        "copilotFootprint.experimental.useInternalCopilotEndpoint": {
+        "copilotFootprint.localCopilotChat.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Use the GitHub Copilot internal endpoint as the preferred usage provider. Disable to skip this provider."
-        },
-        "copilotFootprint.experimental.tokensPerAiCredit": {
-          "type": "number",
-          "default": 50000,
-          "description": "Estimated token-equivalent usage per Copilot AI credit when the internal endpoint exposes AI credits but not token totals."
+          "description": "Estimate usage from the local GitHub Copilot Chat debug logs (read from VS Code workspace storage). Disable to skip this provider. No usage data leaves your machine."
         },
         "copilotFootprint.officialMetrics.organization": {
           "type": "string",

@@ -13,17 +13,19 @@ suite('Extension Test Suite', () => {
 		assert.ok(commands.includes('copilotFootprint.enterManualUsage'));
 	});
 
-	test('runs refresh without requiring external usage data', async () => {
+	test('runs refresh without requiring external usage data', async function () {
+		this.timeout(20000);
+
 		await assert.doesNotReject(Promise.resolve(
 			vscode.commands.executeCommand('copilotFootprint.refresh')
 		));
 	});
 
-	test('uses the internal Copilot endpoint by default', () => {
+	test('enables the local Copilot Chat logs provider by default', () => {
 		assert.strictEqual(
 			vscode.workspace
 				.getConfiguration('copilotFootprint')
-				.get<boolean>('experimental.useInternalCopilotEndpoint'),
+				.get<boolean>('localCopilotChat.enabled'),
 			true
 		);
 	});

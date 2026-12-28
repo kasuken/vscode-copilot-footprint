@@ -34,12 +34,12 @@ Version `0.1.0` includes:
 - **Current month estimates** for Copilot token usage, energy, CO2e, water, and tree equivalent.
 - **Projected end-of-month view** based on elapsed days in the current usage month.
 - **Dashboard, activity bar sidebar, and status bar surfaces** for quick visibility inside VS Code.
-- **Provider-based usage pipeline** with the internal Copilot endpoint preferred by default, plus official metrics and manual fallbacks.
+- **Provider-based usage pipeline** with the local Copilot Chat logs provider preferred by default, plus official metrics and manual fallbacks.
 - **Local snapshot storage** using VS Code global state.
 - **Configurable assumptions** for energy profile, carbon intensity, water usage, and tree equivalent.
 - **Markdown export support** for sharing estimated current-month results.
 
-The internal Copilot endpoint is the preferred default provider and uses the signed-in GitHub account in VS Code. The official metrics provider can still use GitHub-supported Copilot metrics report data when an organization or enterprise slug is configured and the signed-in GitHub account has permission to view Copilot metrics. Providers fail safely to the next source when unavailable.
+The local Copilot Chat logs provider is the preferred default and reads the GitHub Copilot Chat debug logs that VS Code already stores on disk — no usage data leaves your machine. The official metrics provider can still use GitHub-supported Copilot metrics report data when an organization or enterprise slug is configured and the signed-in GitHub account has permission to view Copilot metrics. Providers fail safely to the next source when unavailable.
 
 > [!NOTE]
 > The extension only reports the current Copilot usage month and no other time scopes.
@@ -60,14 +60,12 @@ flowchart LR
 
 Provider priority:
 
-1. Experimental internal Copilot provider, enabled by default
+1. Local Copilot Chat logs provider, enabled by default
 2. Official Copilot metrics provider, when configured and authenticated
 3. Manual usage provider
 Mock usage data remains available in code for tests and development demos, but it is not registered in the default extension activation path.
 
-The experimental internal provider reuses the Copilot account endpoint used by Copilot Insights. It fails safely when unavailable, uses explicit token totals when present, and otherwise estimates token-equivalent usage from AI credits.
-
-When the internal endpoint returns AI-credit quota data but not token totals, Copilot Footprint converts used AI credits into an estimated token-equivalent value using `copilotFootprint.experimental.tokensPerAiCredit`.
+The local Copilot Chat logs provider reads the GitHub Copilot Chat debug logs that VS Code stores in your workspace storage. Each request is recorded as an `llm_request` event with real input and output token counts and a timestamp, so Copilot Footprint sums only the current month's usage. All files are read locally — no usage data leaves your machine. The provider fails safely to the next provider when Copilot Chat debug logs are unavailable.
 
 ### Estimation Model
 
@@ -142,12 +140,11 @@ Settings use the `copilotFootprint.` prefix:
 | `copilotFootprint.tree.annualAbsorptionKgCo2e` | Configure the tree equivalent assumption. |
 | `copilotFootprint.officialMetrics.organization` | GitHub organization slug for the official Copilot metrics API. |
 | `copilotFootprint.officialMetrics.enterprise` | GitHub enterprise slug for the official Copilot metrics API, used when no organization slug is configured. |
-| `copilotFootprint.experimental.useInternalCopilotEndpoint` | Use the internal Copilot endpoint as the preferred provider. Enabled by default; disable to skip it. |
-| `copilotFootprint.experimental.tokensPerAiCredit` | Estimated token-equivalent usage per Copilot AI credit when the internal endpoint does not return token totals. |
+| `copilotFootprint.localCopilotChat.enabled` | Estimate usage from the local GitHub Copilot Chat debug logs. Enabled by default; disable to skip this provider. No usage data leaves your machine. |
 | `copilotFootprint.showStatusBar` | Show or hide the Copilot Footprint status bar item. |
 
-> [!WARNING]
-> The undocumented `https://api.github.com/copilot_internal/user` endpoint must never be required. It should only be used when the experimental setting is explicitly enabled, with clear UI warning text and safe fallback behavior.
+> [!NOTE]
+> The local Copilot Chat logs provider only reads files that VS Code has already stored on your machine. No usage data is sent to GitHub or any third-party service.
 
 ## Project Structure
 
@@ -209,7 +206,7 @@ Copilot Footprint should keep token usage estimates local to VS Code storage and
 
 ### No current-month data is shown
 
-This is expected when the internal endpoint, official metrics provider, and manual usage provider are unavailable. Confirm you are signed into GitHub in VS Code, configure `copilotFootprint.officialMetrics.organization` or `copilotFootprint.officialMetrics.enterprise`, or use `Copilot Footprint: Enter Manual Token Usage` to provide current-month input and output token totals.
+This is expected when the local Copilot Chat logs, official metrics provider, and manual usage provider are unavailable. Use GitHub Copilot Chat so local debug logs are written, configure `copilotFootprint.officialMetrics.organization` or `copilotFootprint.officialMetrics.enterprise` while signed in to GitHub in VS Code, or use `Copilot Footprint: Enter Manual Token Usage` to provide current-month input and output token totals.
 
 ### The official metrics provider is unavailable
 

@@ -1,5 +1,5 @@
 ---
-description: "Use when implementing or editing usage providers under src/providers (Manual, Mock, Official Copilot metrics, Experimental internal). Covers the UsageProvider contract, provider priority, the current-month-snapshot-only rule, and experimental endpoint safety."
+description: "Use when implementing or editing usage providers under src/providers (Manual, Mock, Official Copilot metrics, Local Copilot Chat logs). Covers the UsageProvider contract, provider priority, the current-month-snapshot-only rule, and local debug-log reading."
 applyTo: ["src/providers/**"]
 ---
 
@@ -22,7 +22,7 @@ export interface UsageProvider {
 - A provider returns **only** a `CurrentMonthUsageSnapshot`. Never compute `currentMonthToDate` or
   `projectedEndOfMonth` inside a provider — the extension derives those views.
 - Set `month` to the current `YYYY-MM` and `capturedAt` to an ISO timestamp.
-- Selection priority (first available wins): **Experimental → Official → Manual**. Keep `MockUsageProvider` for
+- Selection priority (first available wins): **Local Copilot Chat logs → Official → Manual**. Keep `MockUsageProvider` for
   tests/dev demos only; do not register it in the default extension activation path.
 - Gate every provider behind `isAvailable()` and fail safely — never throw to the UI; fall back to the next provider.
 
@@ -50,10 +50,11 @@ async getCurrentMonthUsage() {
 - Use GitHub-supported Copilot metrics where available; `isExperimental = false`.
 - Must work without GitHub Enterprise and without organization-admin permissions.
 
-## ExperimentalInternalCopilotProvider (preferred default, safe fallback)
-- `isExperimental = true`; backed by the undocumented `https://api.github.com/copilot_internal/user`.
-- Active when `copilotFootprint.experimental.useInternalCopilotEndpoint` is `true` (default `true`).
-- Prefer explicit token usage fields when returned. If the endpoint only returns `premium_interactions` AI-credit
-  quota data, create an estimated token-equivalent snapshot using `copilotFootprint.experimental.tokensPerAiCredit`.
-- Must **never** be a hard dependency. Show a UI warning when used, and on any error / block / incomplete
-  response report unavailable so selection falls back to the next provider.
+## CopilotChatUsageProvider (preferred default, privacy-safe)
+- `isExperimental = false`; reads the local GitHub Copilot Chat debug logs that VS Code writes under
+  `workspaceStorage/<hash>/{GitHub.copilot-chat,github.copilot-chat,GitHub.copilot,github.copilot}/debug-logs/`.
+- Active when `copilotFootprint.localCopilotChat.enabled` is `true` (default `true`).
+- Each Copilot Chat request is an `llm_request` JSONL event with `attrs.inputTokens` / `attrs.outputTokens` and a
+  millisecond `ts`. Sum only events whose `ts` falls in the current month (`getMonthKey(new Date(ts))`).
+- Read **local files only** — never send usage data anywhere. Missing/empty logs report unavailable so selection
+  falls back to the next provider. Keep filesystem access injectable so the provider stays unit-testable.

@@ -30,16 +30,16 @@ These apply to all UI text, webview content, status bar, exports, README, commen
 - Never send usage data to any third-party service.
 - Do not track user behavior beyond token-usage estimates.
 - Do not require GitHub Enterprise or organization-admin permissions.
-- The internal endpoint `https://api.github.com/copilot_internal/user` is the preferred default provider.
-  Keep it behind `copilotFootprint.experimental.useInternalCopilotEndpoint` so users can disable it, show a UI
-  warning when it is used, and fail safely to the next provider.
+- The preferred default provider reads the **local** GitHub Copilot Chat debug logs that VS Code already stores
+  on disk. Keep it behind `copilotFootprint.localCopilotChat.enabled` so users can disable it, read local files
+  only (no network calls), and fail safely to the next provider.
 
 ## Architecture
 
 - All usage data flows through a **provider abstraction**. Providers return **only** a current-month
   snapshot; the extension derives every view. Contract (`UsageProvider`): `id`, `name`,
   `isExperimental`, `isAvailable()`, `getCurrentMonthUsage()`.
-- Provider priority: `ExperimentalInternalCopilotProvider` → `OfficialCopilotMetricsProvider` →
+- Provider priority: `CopilotChatUsageProvider` → `OfficialCopilotMetricsProvider` →
   `ManualUsageProvider`. Do not register `MockUsageProvider` in the default extension activation path.
 - Derived views are computed in-extension, never by a provider:
   - `currentMonthToDate` = latest snapshot
@@ -55,7 +55,7 @@ src/
   extension.ts
   commands/      # one file per command (open/refresh/configure/export/enterManualUsage)
   impact/        # types.ts, assumptions.ts, calculator.ts, projection.ts, formatters.ts (pure, no vscode)
-  providers/     # UsageProvider.ts + Manual/Mock/Official/Experimental implementations
+  providers/     # UsageProvider.ts + Manual/Mock/Official/CopilotChat implementations
   services/      # ConfigurationService, UsageService, ImpactService, ExportService
   storage/       # UsageStore.ts (snapshots)
   statusbar/     # StatusBarController.ts

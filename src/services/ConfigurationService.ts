@@ -47,18 +47,10 @@ export class ConfigurationService {
 			.get<boolean>('showStatusBar', true);
 	}
 
-	isExperimentalInternalEndpointEnabled(): boolean {
+	isLocalCopilotChatProviderEnabled(): boolean {
 		return vscode.workspace
 			.getConfiguration(sectionName)
-			.get<boolean>('experimental.useInternalCopilotEndpoint', true);
-	}
-
-	getInternalEndpointTokensPerAiCredit(): number {
-		const value = vscode.workspace
-			.getConfiguration(sectionName)
-			.get<number>('experimental.tokensPerAiCredit', 50_000);
-
-		return Number.isFinite(value) && value > 0 ? value : 50_000;
+			.get<boolean>('localCopilotChat.enabled', true);
 	}
 
 	getOfficialMetricsOrganization(): string | undefined {

@@ -1,11 +1,45 @@
 import * as assert from 'assert';
-
-import { extractTokenUsageFromInternalCopilotData } from '../../providers/ExperimentalInternalCopilotProvider';
+import * as path from 'path';
+import {
+	CopilotChatUsageProvider,
+	extractCurrentMonthDebugLogTokens,
+	type DebugLogDirEntry,
+	type DebugLogFileSystem,
+} from '../../providers/CopilotChatUsageProvider';
 import { ManualUsageProvider } from '../../providers/ManualUsageProvider';
 import { MockUsageProvider } from '../../providers/MockUsageProvider';
 import { aggregateTokenUsageForMonth } from '../../providers/OfficialCopilotMetricsProvider';
 import { UsageStore } from '../../storage/UsageStore';
 import { InMemoryMemento } from '../support/InMemoryMemento';
+import type { ConfigurationService } from '../../services/ConfigurationService';
+
+function createDebugLogFileSystem(
+	directories: Record<string, DebugLogDirEntry[]>,
+	files: Record<string, string>
+): DebugLogFileSystem {
+	return {
+		async readDirectory(directoryPath) {
+			const entries = directories[directoryPath];
+			if (!entries) {
+				throw new Error(`ENOENT: ${directoryPath}`);
+			}
+
+			return entries;
+		},
+		async readFile(filePath) {
+			const content = files[filePath];
+			if (content === undefined) {
+				throw new Error(`ENOENT: ${filePath}`);
+			}
+
+			return content;
+		},
+	};
+}
+
+function configStub(enabled: boolean): ConfigurationService {
+	return { isLocalCopilotChatProviderEnabled: () => enabled } as unknown as ConfigurationService;
+}
 
 suite('Usage providers', () => {
 	test('mock provider returns a current-month snapshot', async () => {
@@ -95,64 +129,83 @@ suite('Usage providers', () => {
 		});
 	});
 
-	test('experimental internal provider extracts token usage when present', () => {
-		const tokens = extractTokenUsageFromInternalCopilotData({
-			login: 'octocat',
-			quota_snapshots: {
-				premium_interactions: {
-					quota_id: 'premium_interactions',
-					entitlement: 300,
-					quota_remaining: 250,
-				},
-			},
-			usage: {
-				token_usage: {
-					prompt_tokens_sum: 1_500,
-					output_tokens_sum: 500,
-				},
-			},
-		});
+	test('local Copilot Chat extraction sums only current-month llm_request tokens', () => {
+		const inMonthTs = new Date(2026, 5, 15, 9, 0, 0).getTime();
+		const previousMonthTs = new Date(2026, 4, 20, 9, 0, 0).getTime();
+		const content = [
+			JSON.stringify({ ts: inMonthTs, type: 'llm_request', attrs: { model: 'gpt-4o', inputTokens: 1_000, outputTokens: 200 } }),
+			JSON.stringify({ ts: inMonthTs, type: 'llm_request', attrs: { inputTokens: 500, outputTokens: 50 } }),
+			JSON.stringify({ ts: previousMonthTs, type: 'llm_request', attrs: { inputTokens: 9_999, outputTokens: 9_999 } }),
+			JSON.stringify({ ts: inMonthTs, type: 'session_start', attrs: {} }),
+			'not-valid-json',
+		].join('\n');
+
+		const tokens = extractCurrentMonthDebugLogTokens(content, '2026-06');
 
 		assert.deepStrictEqual(tokens, {
 			inputTokens: 1_500,
-			outputTokens: 500,
+			outputTokens: 250,
 		});
 	});
 
-	test('experimental internal provider estimates token-equivalent usage from AI credits', () => {
-		const tokens = extractTokenUsageFromInternalCopilotData({
-			login: 'octocat',
-			quota_snapshots: {
-				premium_interactions: {
-					quota_id: 'premium_interactions',
-					entitlement: 300,
-					quota_remaining: 250,
-					remaining: 250,
-				},
-			},
-		}, 10_000);
+	test('local Copilot Chat provider aggregates current-month tokens from flat and nested debug logs', async () => {
+		const now = new Date(2026, 5, 29, 10, 42);
+		const inMonthTs = new Date(2026, 5, 15, 9, 0, 0).getTime();
+		const previousMonthTs = new Date(2026, 4, 20, 9, 0, 0).getTime();
 
-		assert.deepStrictEqual(tokens, {
-			inputTokens: 500_000,
-			outputTokens: 0,
-		});
+		const userPath = path.join(path.sep, 'tmp', 'vscode-user');
+		const workspaceStorage = path.join(userPath, 'workspaceStorage');
+		const workspacePath = path.join(workspaceStorage, 'ws-hash');
+		const debugLogs = path.join(workspacePath, 'GitHub.copilot-chat', 'debug-logs');
+		const flatLog = path.join(debugLogs, 'session-a.jsonl');
+		const nestedDir = path.join(debugLogs, 'session-b');
+		const nestedLog = path.join(nestedDir, 'main.jsonl');
+
+		const fileSystem = createDebugLogFileSystem(
+			{
+				[workspaceStorage]: [{ name: 'ws-hash', isDirectory: true }],
+				[workspacePath]: [{ name: 'GitHub.copilot-chat', isDirectory: true }],
+				[debugLogs]: [
+					{ name: 'session-a.jsonl', isDirectory: false },
+					{ name: 'session-b', isDirectory: true },
+					{ name: 'models.json', isDirectory: false },
+				],
+				[nestedDir]: [{ name: 'main.jsonl', isDirectory: false }],
+			},
+			{
+				[flatLog]: [
+					JSON.stringify({ ts: inMonthTs, type: 'llm_request', attrs: { inputTokens: 1_000, outputTokens: 200 } }),
+					JSON.stringify({ ts: previousMonthTs, type: 'llm_request', attrs: { inputTokens: 9_999, outputTokens: 9_999 } }),
+				].join('\n'),
+				[nestedLog]: JSON.stringify({ ts: inMonthTs, type: 'llm_request', attrs: { inputTokens: 500, outputTokens: 50 } }),
+			}
+		);
+
+		const provider = new CopilotChatUsageProvider(configStub(true), () => now, () => [userPath], fileSystem);
+
+		assert.strictEqual(await provider.isAvailable(), true);
+
+		const snapshot = await provider.getCurrentMonthUsage();
+
+		assert.strictEqual(snapshot.month, '2026-06');
+		assert.strictEqual(snapshot.inputTokens, 1_500);
+		assert.strictEqual(snapshot.outputTokens, 250);
+		assert.strictEqual(snapshot.totalTokens, 1_750);
+		assert.strictEqual(snapshot.capturedAt, now.toISOString());
 	});
 
-	test('experimental internal provider includes overage AI credits in token-equivalent usage', () => {
-		const tokens = extractTokenUsageFromInternalCopilotData({
-			quota_snapshots: {
-				premium_interactions: {
-					quota_id: 'premium_interactions',
-					entitlement: 300,
-					quota_remaining: 0,
-					remaining: -25,
-				},
-			},
-		}, 1_000);
+	test('local Copilot Chat provider is unavailable when disabled by configuration', async () => {
+		const provider = new CopilotChatUsageProvider(configStub(false), () => new Date(2026, 5, 29), () => []);
 
-		assert.deepStrictEqual(tokens, {
-			inputTokens: 325_000,
-			outputTokens: 0,
-		});
+		assert.strictEqual(await provider.isAvailable(), false);
+	});
+
+	test('local Copilot Chat provider throws when no current-month usage is found', async () => {
+		const now = new Date(2026, 5, 29, 10, 42);
+		const userPath = path.join(path.sep, 'tmp', 'empty-user');
+		const fileSystem = createDebugLogFileSystem({}, {});
+		const provider = new CopilotChatUsageProvider(configStub(true), () => now, () => [userPath], fileSystem);
+
+		await assert.rejects(() => provider.getCurrentMonthUsage());
 	});
 });
